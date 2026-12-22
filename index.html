@@ -680,13 +680,85 @@
       await firebase.auth().signOut();
     }
 
+    // Writes go to the offline cache at once; we do not wait for the server.
+    function fire(p) {
+      p.catch(e => alert('A change could not be saved to your Google account: ' + e.message));
+      return Promise.resolve();
+    }
+
+    function setStatus(t) { const st = $('#sb-status'); if (st) st.textContent = t; }
+
     function createFirestoreCollection(userId) {
       const ref = firebase.firestore().collection('users').doc(userId).collection('records');
       return {
-        doc: (id) => ref.doc(id),
-        add: (v) => ref.add(v),
-        onSnapshot: (cb, err) => ref.onSnapshot(cb, err)
+        ref,
+        doc: (id) => ({
+          set: v => fire(ref.doc(id).set(v)),
+          update: v => fire(ref.doc(id).update(v)),
+          delete: () => fire(ref.doc(id).delete())
+        }),
+        add: v => { const r = ref.doc(); fire(r.set(v)); return Promise.resolve({ id: r.id }); },
+        onSnapshot: (cb, err) => {
+          let first = true, timer = null, held = null;
+          const pass = s => { clearTimeout(timer); first = false; cb(s); };
+          const off = ref.onSnapshot({ includeMetadataChanges: true }, s => {
+            setStatus(s.metadata.hasPendingWrites ? 'Saved on this device. Waiting to sync.'
+              : s.metadata.fromCache ? 'Offline. Showing the copy on this device.'
+              : 'Synced to Google.');
+            // An empty cache may only mean the server has not answered yet.
+            if (!gated && s.metadata.fromCache && !s.docs.length && navigator.onLine) {
+              held = s;
+              timer = timer || setTimeout(() => pass(held), 8000);
+              return;
+            }
+            if (first || s.docChanges().length) pass(s);
+          }, err);
+          return () => { clearTimeout(timer); off(); };
+        }
       };
+    }
+
+    /* Records saved on this device that are not yet in the Google account */
+    const localOnly = () => {
+      if (!fbUser) return [];
+      const have = new Set(items.map(i => i.id));
+      return Object.entries(readStore()).filter(([id, v]) => id !== 'cfg' && v && !have.has(id));
+    };
+    const moveHtml = () => {
+      const n = localOnly().length;
+      return n ? `<div class="card"><h4>Entries on this device</h4><p>${n} record(s) saved here are not in your Google account.</p><button class="pri" data-a="move">Move to Google account</button></div>` : '';
+    };
+    const stable = v => v && typeof v === 'object'
+      ? (Array.isArray(v) ? '[' + v.map(stable).join() + ']' : '{' + Object.keys(v).sort().map(k => k + ':' + stable(v[k])).join() + '}')
+      : JSON.stringify(v);
+
+    let moving = 0;
+    async function moveLocal() {
+      if (moving || !fbUser) return;
+      if (!confirm('Move the records on this device to ' + (fbUser.email || 'this Google account') + '?')) return;
+      moving = 1;
+      const ref = col.ref;
+      try {
+        const snap = await ref.get({ source: 'server' });
+        const cloud = new Map(snap.docs.map(d => [d.id, d.data()]));
+        const local = Object.entries(readStore()).filter(([id, v]) => id !== 'cfg' && v);
+        const add = local.filter(([id]) => !cloud.has(id));
+        for (let i = 0; i < add.length; i += 400) {
+          const batch = firebase.firestore().batch();
+          add.slice(i, i + 400).forEach(([id, v]) => batch.set(ref.doc(id), v));
+          await batch.commit();
+        }
+        // Remove from this device only what the account now holds unchanged; keep a safety copy.
+        const map = readStore();
+        localStorage.setItem(STORE_KEY + '-before-move', JSON.stringify(map));
+        local.forEach(([id, v]) => { if (!cloud.has(id) || stable(cloud.get(id)) === stable(v)) delete map[id]; });
+        localStorage.setItem(STORE_KEY, JSON.stringify(map));
+        alert(add.length + ' record(s) moved to your Google account.');
+        render();
+      } catch (e) {
+        alert('Could not move the records. They are still on this device. Check your connection and try again.');
+      }
+      moving = 0;
     }
 
     function startLocalMode(msg) {
@@ -928,7 +1000,7 @@
 
       return ban('Statement of Account', plabel() + `<small>Net for the period</small><div class="big" data-n="${net}">${fmt(net)}</div><div class="two tr"><div><small>Income</small><b>${fmt(inc)}</b></div><div><small>Expenditure</small><b>${fmt(out)}</b></div></div>`) +
         `<div class="pg">${pchips()}<div class="two"><div class="card"><small>Available balance</small><b class="${bal < 0 ? 'out' : 'in'}">${fmt(bal)}</b></div><div class="card"><small>Net worth</small><b class="${bal + get - owe < 0 ? 'out' : 'in'}">${fmt(R2(bal + get - owe))}</b></div><div class="card"><small>To receive</small><b class="in">${fmt(get)}</b></div><div class="card"><small>To pay</small><b class="out">${fmt(owe)}</b></div></div>` +
-        pendHtml() + chart(tx) +
+        moveHtml() + pendHtml() + chart(tx) +
         '<h2>Expenditure by category</h2>' +
         (cats.length ? '<div class="card">' + cats.map(([c, v]) => `<div class="bar"><span>${E(c)}</span><div><i style="width:${Math.max(4, v / out * 100)}%"></i></div><b>${fmt(v)}</b></div>`).join('') + '</div>' : '<p class="mut">No expenditure in this period.</p>') +
         '<h2>Latest entries</h2>' + rows(T.slice().sort(cmp).slice(0, 5)) +
@@ -1040,6 +1112,7 @@
       const totalRecords = items.filter(i => i.k !== 'cfg').length;
       return ban('Records', '<h1>Security &amp; Backup</h1><small>Standalone browser storage — no Claude account required.</small>') +
         `<div class="pg">
+          ${moveHtml()}
           <div class="card">
             <h4>Storage Status</h4>
             <p>${fbUser ? 'Signed in as ' + E(fbUser.email || fbUser.uid) : 'Not signed in — entries stay local until you sign in.'}</p>
@@ -1069,7 +1142,7 @@
           </div>
           <div class="card">
             <h4>Backup</h4>
-            <p>Download a spreadsheet (CSV) or a 100% lossless full-state backup (JSON) including budgets, recurring entries, loans, repayments, and settings.</p>
+            <p>Download a spreadsheet (CSV) or a 100% lossless full-state backup (JSON) including budgets, recurring entries, loans and repayments. Your PIN is not included.</p>
             <button class="pri" data-a="exp">Export Full Backup (CSV)</button>
             <button class="ghostb" data-a="expjson">Export JSON Backup</button>
             <p id="xm" class="mut" style="margin:8px 0 0"></p>
@@ -1509,7 +1582,7 @@
           app: 'My Money',
           version: 1,
           exportedAt: new Date().toISOString(),
-          data: readStore()
+          data: Object.fromEntries(items.filter(i => i.id !== 'cfg').map(({ id, ...v }) => [id, v]))
         };
         triggerDownload('my-money-backup-' + today() + '.json', JSON.stringify(payload, null, 2), 'application/json');
         const xm = $('#xm');
@@ -1520,28 +1593,48 @@
       }
     }
 
+    function validRecord(id, v) {
+      if (!id || id === 'cfg' || id.includes('/') || /^__.*__$/.test(id) || !v || typeof v !== 'object') return false;
+      if (!(typeof v.amt === 'number' && v.amt > 0 && isFinite(v.amt))) return false;
+      const str = x => typeof x === 'string' && x !== '';
+      const io = v.type === 'in' || v.type === 'out';
+      if (v.k === 'tx') return io && str(v.cat) && okDate(v.date);
+      if (v.k === 'loan') return (v.dir === 'lent' || v.dir === 'borrowed') && str(v.person) && okDate(v.date) && (v.pays === undefined || (Array.isArray(v.pays) && v.pays.every(p => p && typeof p.amt === 'number')));
+      if (v.k === 'bud') return str(v.cat) && str(v.month);
+      if (v.k === 'rec') return io && str(v.cat) && Object.hasOwn(FQ, v.freq) && okDate(v.start);
+      return false;
+    }
+
     function importJsonFile(f) {
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result || '{}'));
-          const map = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-          if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('Invalid');
-          const count = Object.keys(map).filter(k => k !== 'cfg').length;
+          const parsed = JSON.parse(String(reader.result));
+          if (!parsed || parsed.app !== 'My Money' || !parsed.data || typeof parsed.data !== 'object') throw new Error('Invalid');
+          const all = Object.entries(parsed.data).filter(([id]) => id !== 'cfg');
+          const good = all.filter(([id, v]) => validRecord(id, v));
+          if (!good.length) throw new Error('Empty');
+          const missing = () => { const have = new Set(items.map(i => i.id)); return good.filter(([id]) => !have.has(id)); };
+          const n = missing().length, bad = all.length - good.length;
           sheet(`<h3>Restore JSON Backup</h3>
-            <p>Found <b>${count}</b> record(s) in this backup file. Restoring will merge/replace your current local data.</p>
+            <p><b>${n}</b> missing record(s) will be added. ${good.length - n} already exist and will not be changed.${bad ? ' ' + bad + ' unreadable record(s) will be skipped.' : ''} Nothing will be deleted.</p>
             <p class="err" id="er"></p>
             <button class="pri" id="rj-go">Restore Backup</button>
             <button class="ghostb" id="rj-no">Cancel</button>`);
           $('#rj-no').onclick = close;
-          $('#rj-go').onclick = () => {
-            writeStore(map);
-            close();
-            if (cfg && cfg.pin) lock();
-            else render();
+          $('#rj-go').onclick = async () => {
+            $('#rj-go').disabled = true;
+            try {
+              for (const [id, v] of missing()) await col.doc(id).set(v);
+              close();
+              render();
+            } catch (e) {
+              $('#er').textContent = 'Could not restore everything. Please try again.';
+              $('#rj-go').disabled = false;
+            }
           };
         } catch (e) {
-          failImp('This JSON file could not be read. Please choose a valid My Money JSON backup.');
+          failImp('This file could not be read. Please choose a valid My Money JSON backup.');
         }
       };
       reader.readAsText(f);
@@ -1687,6 +1780,7 @@
         rok: () => rdo(d.id, 1),
         rsk: () => rdo(d.id, 0),
         bcopy: () => bcopy(),
+        move: () => moveLocal(),
         add: () => tab === 'loan' ? loanForm() : tab === 'bud' ? budForm() : tab === 'rec' ? recForm() : txForm()
       })[d.a]?.();
     });
@@ -1713,6 +1807,9 @@
         return;
       }
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      // Must run before any other Firestore call.
+      firebase.firestore().enablePersistence({ synchronizeTabs: true })
+        .catch(e => console.warn('Offline cache unavailable:', e.code));
       firebase.auth().onAuthStateChanged(user => {
         if (unsubSnap) { unsubSnap(); unsubSnap = null; }
         if (!user) {
