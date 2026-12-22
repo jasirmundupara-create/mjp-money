@@ -1826,43 +1826,45 @@ if (navigator.onLine) {
     if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
   });
                                                                                                               }
-      firebase.auth().onAuthStateChanged(async user => {
-        if (unsubSnap) { unsubSnap(); unsubSnap = null; }
-        if (!user) {
-          return;
-        }
-        fbUser = user;
-        uid = user.uid;
-        const fsCol = createFirestoreCollection(user.uid);
-        col = fsCol;
-        const st = $('#sb-status');
-        if (st) st.textContent = 'Synced to Google (' + (user.email || user.uid) + ').';
+      const db = firebase.firestore();
+db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 
-        // One-time copy of existing local entries if the user's cloud DB is empty
-        await syncLocalToCloudIfEmpty(fsCol);
-        if (!navigator.onLine) return;
+firebase.auth().onAuthStateChanged(async user => {
+  if (unsubSnap) { unsubSnap(); unsubSnap = null; }
+  if (!user) {
+    startLocalMode('Not signed in — saved locally.');
+    return;
+  }
+  fbUser = user;
+  uid = user.uid;
+  const fsCol = createFirestoreCollection(user.uid);
+  col = fsCol;
+  setStatus('Loading Google records…');
 
-        unsubSnap = fsCol.ref.onSnapshot(
-          { includeMetadataChanges: true },
-          s => {
-            const st = $('#sb-status');
-            if (st && fbUser) {
-              st.textContent = s.metadata.hasPendingWrites
-                ? 'Offline changes pending sync (' + (fbUser.email || fbUser.uid) + ').'
-                : 'Synced to Google (' + (fbUser.email || fbUser.uid) + ').';
-            }
-            process(s);
-          },
-          err => {
-            console.error('Firestore listener error:', err);
-            const st = $('#sb-status');
-            if (st) st.textContent = 'Offline — using cached Google records.';
-          }
+  if (navigator.onLine) {
+    syncLocalToCloudIfEmpty(fsCol).catch(() => {});
+  }
+
+  unsubSnap = fsCol.ref.onSnapshot(
+    { includeMetadataChanges: true },
+    s => {
+      if (fbUser) {
+        setStatus(
+          s.metadata.hasPendingWrites
+            ? 'Offline changes pending sync (' + (fbUser.email || fbUser.uid) + ').'
+            : 'Synced to Google (' + (fbUser.email || fbUser.uid) + ').'
         );
-          }
-        );
-      });
-    })();
+      }
+      process(s);
+    },
+    err => {
+      console.error('Firestore listener error:', err);
+      setStatus('Offline — using cached Google records.');
+      if (!gated) { gated = 1; enter(); }
+    }
+  );
+});
+     
   </script>
 </body>
 </html>
