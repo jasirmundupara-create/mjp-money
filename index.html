@@ -1814,16 +1814,21 @@
       }
 
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+     const db = firebase.firestore();
+db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 
       // Surface any redirect-based sign-in error on mobile browsers
       firebase.auth().getRedirectResult().catch(e => {
         if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
       });
-
+if (navigator.onLine) {
+  firebase.auth().getRedirectResult().catch(e => {
+    if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
+  });
+                                                                                                              }
       firebase.auth().onAuthStateChanged(async user => {
         if (unsubSnap) { unsubSnap(); unsubSnap = null; }
         if (!user) {
-          startLocalMode('Not signed in — saved locally.');
           return;
         }
         fbUser = user;
@@ -1835,12 +1840,25 @@
 
         // One-time copy of existing local entries if the user's cloud DB is empty
         await syncLocalToCloudIfEmpty(fsCol);
+        if (!navigator.onLine) return;
 
-        unsubSnap = fsCol.onSnapshot(
-          s => process(s),
+        unsubSnap = fsCol.ref.onSnapshot(
+          { includeMetadataChanges: true },
+          s => {
+            const st = $('#sb-status');
+            if (st && fbUser) {
+              st.textContent = s.metadata.hasPendingWrites
+                ? 'Offline changes pending sync (' + (fbUser.email || fbUser.uid) + ').'
+                : 'Synced to Google (' + (fbUser.email || fbUser.uid) + ').';
+            }
+            process(s);
+          },
           err => {
             console.error('Firestore listener error:', err);
-            startLocalMode('Cloud sync error — using local storage.');
+            const st = $('#sb-status');
+            if (st) st.textContent = 'Offline — using cached Google records.';
+          }
+        );
           }
         );
       });
