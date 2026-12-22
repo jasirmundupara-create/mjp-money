@@ -621,20 +621,23 @@
       <small id="sb-status">Saved locally on this device.</small>
     </div>
   </aside>
-
+ 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script>
     /* =====================================================================
      * OPTIONAL: FIREBASE CLOUD SYNC SLOT
      * To sync across devices later, paste your Firebase config below and
      * replace the localStorage adapter `col` with Firebase Firestore.
      * ===================================================================== */
-    const FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.firebasestorage.app",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+    const firebaseConfig = {
+  apiKey: "AIzaSyDfWuUOmkjdJX707OlKGlvNy4-dKtc4ij0",
+  authDomain: "my-money-register-4da76.firebaseapp.com",
+  projectId: "my-money-register-4da76",
+  storageBucket: "my-money-register-4da76.firebasestorage.app",
+  messagingSenderId: "142223664158",
+  appId: "1:142223664158:web:594b49a3ea00fea762fa0f"
 };
 
 
@@ -658,6 +661,43 @@
     let flt = 'all', ld = 'lent', ls = 'open', lv = 'list', anim = 0;
     let per = 'month', cf = '', ct = '', q = '', so = 'new';
     let CH = [], CHD = 1, col = null, uid = 'local', gated = 0;
+    let fbUser = null, unsubSnap = null;
+
+    async function signInGoogle() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        await firebase.auth().signInWithPopup(provider);
+      } catch (e) {
+        if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+          await firebase.auth().signInWithRedirect(provider);
+        } else {
+          throw e;
+        }
+      }
+    }
+
+    async function signOutGoogle() {
+      await firebase.auth().signOut();
+    }
+
+    function createFirestoreCollection(userId) {
+      const ref = firebase.firestore().collection('users').doc(userId).collection('records');
+      return {
+        doc: (id) => ref.doc(id),
+        add: (v) => ref.add(v),
+        onSnapshot: (cb, err) => ref.onSnapshot(cb, err)
+      };
+    }
+
+    function startLocalMode(msg) {
+      if (unsubSnap) { unsubSnap(); unsubSnap = null; }
+      fbUser = null;
+      uid = 'local';
+      col = createLocalCollection();
+      const st = $('#sb-status');
+      if (st) st.textContent = msg || 'Saved locally on this device.';
+      unsubSnap = col.onSnapshot(s => process(s));
+    }
 
     const fmt = n => {
       n = Number(n || 0);
@@ -1002,9 +1042,13 @@
         `<div class="pg">
           <div class="card">
             <h4>Storage Status</h4>
-            <p>${FIREBASE_CONFIG ? 'Connected to Firebase cloud sync.' : 'Saved locally on this device — use CSV/JSON backup or connect Firebase for cloud sync.'}</p>
+            <p>${fbUser ? 'Signed in as ' + E(fbUser.email || fbUser.uid) : 'Not signed in — entries stay local until you sign in.'}</p>
             <small><b>${totalRecords}</b> total records stored in <code>${STORE_KEY}</code></small>
+            ${fbUser
+              ? '<button class="ghostb" data-a="gsignout">Sign out of Google</button>'
+              : '<button class="pri" data-a="gsignin">Sign in with Google</button>'}
           </div>
+          
           <div class="card">
             <h4>Access PIN</h4>
             <p>${p ? 'A 4-digit PIN protects this register each time it is opened.' : 'No PIN is set. Add one so that others cannot open your register.'}</p>
@@ -1632,6 +1676,8 @@
         exp: () => exportCsv(0),
         expm: () => exportCsv(1),
         expjson: () => exportJson(),
+        gsignin: () => signInGoogle().catch(e => alert(e.message || 'Google sign-in failed.')),
+        gsignout: () => signOutGoogle().catch(() => {}),
         impcsv: () => { $('#fi-csv').value = ''; $('#fi-csv').click(); },
         impjson: () => { $('#fi-json').value = ''; $('#fi-json').click(); },
         menu: openSide,
@@ -1660,9 +1706,29 @@
       if (cv.hidden) render();
     }
 
-    (() => {
-      col = createLocalCollection();
-      col.onSnapshot(s => process(s));
+        (() => {
+      const hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !String(FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
+      if (!hasConfig || typeof firebase === 'undefined') {
+        startLocalMode('Saved locally on this device.');
+        return;
+      }
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      firebase.auth().onAuthStateChanged(user => {
+        if (unsubSnap) { unsubSnap(); unsubSnap = null; }
+        if (!user) {
+          startLocalMode('Not signed in — saved locally.');
+          return;
+        }
+        fbUser = user;
+        uid = user.uid;
+        col = createFirestoreCollection(user.uid);
+        const st = $('#sb-status');
+        if (st) st.textContent = 'Synced to Google (' + (user.email || user.uid) + ').';
+        unsubSnap = col.onSnapshot(
+          s => process(s),
+          () => startLocalMode('Cloud sync error — using local storage.')
+        );
+      });
     })();
   </script>
 </body>
