@@ -1803,68 +1803,77 @@
     }
 
    (() => {
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-      }
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
 
-      const hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !String(FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
-      if (!hasConfig || typeof firebase === 'undefined') {
-        startLocalMode('Saved locally on this device.');
-        return;
-      }
+  const showCoverErr = msg => {
+    const cd = document.querySelector('#cover .cd');
+    if (cd) cd.textContent = msg;
+  };
 
-      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-     const db = firebase.firestore();
-db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  // Safety net: never stay stuck on "Opening your register..." forever
+  const bootTimer = setTimeout(() => {
+    if (!gated) {
+      gated = 1;
+      cfg ? (cfg.pin ? lock() : enter()) : welcome();
+    }
+  }, 3500);
 
-      // Surface any redirect-based sign-in error on mobile browsers
-      firebase.auth().getRedirectResult().catch(e => {
-        if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
-      });
-if (navigator.onLine) {
-  firebase.auth().getRedirectResult().catch(e => {
-    if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
-  });
-                                                                                                              }
-      const db = firebase.firestore();
-db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  const finishGate = snap => {
+    clearTimeout(bootTimer);
+    process(snap);
+  };
 
-firebase.auth().onAuthStateChanged(async user => {
-  if (unsubSnap) { unsubSnap(); unsubSnap = null; }
-  if (!user) {
-    startLocalMode('Not signed in — saved locally.');
+  const hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !String(FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
+  if (!hasConfig || typeof firebase === 'undefined') {
+    startLocalMode('Saved locally on this device.');
     return;
   }
-  fbUser = user;
-  uid = user.uid;
-  const fsCol = createFirestoreCollection(user.uid);
-  col = fsCol;
-  setStatus('Loading Google records…');
+
+  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+
+  const db = firebase.firestore();
+  db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 
   if (navigator.onLine) {
-    syncLocalToCloudIfEmpty(fsCol).catch(() => {});
+    firebase.auth().getRedirectResult().catch(e => {
+      if (e && e.code) showCoverErr(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
+    });
   }
 
-  unsubSnap = fsCol.ref.onSnapshot(
-    { includeMetadataChanges: true },
-    s => {
-      if (fbUser) {
+  firebase.auth().onAuthStateChanged(async user => {
+    if (unsubSnap) { unsubSnap(); unsubSnap = null; }
+    if (!user) {
+      startLocalMode('Not signed in — saved locally.');
+      return;
+    }
+    fbUser = user;
+    uid = user.uid;
+    const fsCol = createFirestoreCollection(user.uid);
+    col = fsCol;
+    setStatus('Synced to Google (' + (user.email || user.uid) + ').');
+
+    if (navigator.onLine) {
+      syncLocalToCloudIfEmpty(fsCol).catch(() => {});
+    }
+
+    unsubSnap = fsCol.ref.onSnapshot(
+      { includeMetadataChanges: true },
+      s => {
         setStatus(
           s.metadata.hasPendingWrites
             ? 'Offline changes pending sync (' + (fbUser.email || fbUser.uid) + ').'
             : 'Synced to Google (' + (fbUser.email || fbUser.uid) + ').'
         );
+        finishGate(s);
+      },
+      err => {
+        console.error('Firestore listener error:', err);
+        setStatus('Offline — using cached Google records.');
+        clearTimeout(bootTimer);
+        if (!gated) { gated = 1; enter(); }
       }
-      process(s);
-    },
-    err => {
-      console.error('Firestore listener error:', err);
-      setStatus('Offline — using cached Google records.');
-      if (!gated) { gated = 1; enter(); }
-    }
-  );
-});
-     
-  </script>
-</body>
-</html>
+    );
+  });
+})();
