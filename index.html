@@ -716,25 +716,6 @@
       }
     }
 
-          let first = true, timer = null, held = null;
-          const pass = s => { clearTimeout(timer); first = false; cb(s); };
-          const off = ref.onSnapshot({ includeMetadataChanges: true }, s => {
-            setStatus(s.metadata.hasPendingWrites ? 'Saved on this device. Waiting to sync.'
-              : s.metadata.fromCache ? 'Offline. Showing the copy on this device.'
-              : 'Synced to Google.');
-            // An empty cache may only mean the server has not answered yet.
-            if (!gated && s.metadata.fromCache && !s.docs.length && navigator.onLine) {
-              held = s;
-              timer = timer || setTimeout(() => pass(held), 8000);
-              return;
-            }
-            if (first || s.docChanges().length) pass(s);
-          }, err);
-          return () => { clearTimeout(timer); off(); };
-        }
-      };
-    }
-
     /* Records saved on this device that are not yet in the Google account */
     const localOnly = () => {
       if (!fbUser) return [];
