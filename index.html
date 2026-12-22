@@ -691,17 +691,31 @@
 
     function setStatus(t) { const st = $('#sb-status'); if (st) st.textContent = t; }
 
-    function createFirestoreCollection(userId) {
+        function createFirestoreCollection(userId) {
       const ref = firebase.firestore().collection('users').doc(userId).collection('records');
       return {
         ref,
-        doc: (id) => ({
-          set: v => fire(ref.doc(id).set(v)),
-          update: v => fire(ref.doc(id).update(v)),
-          delete: () => fire(ref.doc(id).delete())
-        }),
-        add: v => { const r = ref.doc(); fire(r.set(v)); return Promise.resolve({ id: r.id }); },
-        onSnapshot: (cb, err) => {
+        doc: (id) => ref.doc(id),
+        add: (v) => ref.add(v),
+        onSnapshot: (cb, err) => ref.onSnapshot(cb, err)
+      };
+    }
+
+    async function syncLocalToCloudIfEmpty(fsCol) {
+      try {
+        const localMap = readStore();
+        const entries = Object.entries(localMap).filter(([id, v]) => id !== 'cfg' && v && v.k);
+        if (!entries.length) return;
+        const existing = await fsCol.ref.limit(1).get();
+        if (!existing.empty) return;
+        for (const [id, v] of entries) {
+          await fsCol.doc(id).set(v);
+        }
+      } catch (e) {
+        console.warn('Local-to-cloud migration skipped:', e);
+      }
+    }
+
           let first = true, timer = null, held = null;
           const pass = s => { clearTimeout(timer); first = false; cb(s); };
           const off = ref.onSnapshot({ includeMetadataChanges: true }, s => {
@@ -1116,14 +1130,15 @@
       return ban('Records', '<h1>Security &amp; Backup</h1><small>Standalone browser storage — no Claude account required.</small>') +
         `<div class="pg">
           ${moveHtml()}
-          <div class="card">
+                    <div class="card">
             <h4>Storage Status</h4>
             <p>${fbUser ? 'Signed in as ' + E(fbUser.email || fbUser.uid) : 'Not signed in — entries stay local until you sign in.'}</p>
-            <small><b>${totalRecords}</b> total records stored in <code>${STORE_KEY}</code></small>
+            <small><b>${totalRecords}</b> total records in <code>${E(fbUser ? 'Firestore (Cloud)' : STORE_KEY)}</code></small>
             ${fbUser
               ? '<button class="ghostb" data-a="gsignout">Sign out of Google</button>'
               : '<button class="pri" data-a="gsignin">Sign in with Google</button>'}
           </div>
+
           
           <div class="card">
             <h4>Access PIN</h4>
@@ -1772,7 +1787,10 @@
         exp: () => exportCsv(0),
         expm: () => exportCsv(1),
         expjson: () => exportJson(),
-        gsignin: () => signInGoogle().catch(e => alert(e.message || 'Google sign-in failed.')),
+        gsignin: () => signInGoogle().catch(e => {
+          const msg = (e && e.code ? e.code + ': ' : '') + (e && e.message ? e.message : 'Google sign-in failed.');
+          alert(msg);
+        }),
         gsignout: () => signOutGoogle().catch(() => {}),
         impcsv: () => { $('#fi-csv').value = ''; $('#fi-csv').click(); },
         impjson: () => { $('#fi-json').value = ''; $('#fi-json').click(); },
@@ -1803,17 +1821,25 @@
       if (cv.hidden) render();
     }
 
-        (() => {
+   (() => {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+      }
+
       const hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !String(FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
       if (!hasConfig || typeof firebase === 'undefined') {
         startLocalMode('Saved locally on this device.');
         return;
       }
+
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-      // Must run before any other Firestore call.
-      firebase.firestore().enablePersistence({ synchronizeTabs: true })
-        .catch(e => console.warn('Offline cache unavailable:', e.code));
-      firebase.auth().onAuthStateChanged(user => {
+
+      // Surface any redirect-based sign-in error on mobile browsers
+      firebase.auth().getRedirectResult().catch(e => {
+        if (e && e.code) alert(e.code + ': ' + (e.message || 'Sign-in redirect failed.'));
+      });
+
+      firebase.auth().onAuthStateChanged(async user => {
         if (unsubSnap) { unsubSnap(); unsubSnap = null; }
         if (!user) {
           startLocalMode('Not signed in — saved locally.');
@@ -1821,12 +1847,20 @@
         }
         fbUser = user;
         uid = user.uid;
-        col = createFirestoreCollection(user.uid);
+        const fsCol = createFirestoreCollection(user.uid);
+        col = fsCol;
         const st = $('#sb-status');
         if (st) st.textContent = 'Synced to Google (' + (user.email || user.uid) + ').';
-        unsubSnap = col.onSnapshot(
+
+        // One-time copy of existing local entries if the user's cloud DB is empty
+        await syncLocalToCloudIfEmpty(fsCol);
+
+        unsubSnap = fsCol.onSnapshot(
           s => process(s),
-          () => startLocalMode('Cloud sync error — using local storage.')
+          err => {
+            console.error('Firestore listener error:', err);
+            startLocalMode('Cloud sync error — using local storage.');
+          }
         );
       });
     })();
