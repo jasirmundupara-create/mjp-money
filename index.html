@@ -60,6 +60,7 @@
       color: var(--tx);
       font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
       transition: background .3s;
+      overflow-x: hidden;
     }
     body[data-tab="tx"] { --a1: #1e3a8a; --a2: #172554; }
     body[data-tab="loan"] { --a1: #7f1d1d; --a2: #451a03; }
@@ -74,7 +75,7 @@
     :root[data-theme="dark"] body { --navon: #e8d9a8; }
 
     h1, h4, .ct, .big, .logo, .mn b, .two b, .tr b, .row > span, .tl b, .pane h3, .sb-h b { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif; font-variant-numeric: tabular-nums; }
-    main { max-width: 560px; margin: 0 auto; padding-bottom: 170px; }
+    main { max-width: 560px; margin: 0 auto; padding-bottom: 170px; touch-action: pan-y; }
 
     /* Banners & Layout */
     .banner {
@@ -244,6 +245,46 @@
     .dng, .ghostb { width: 100%; margin-top: 8px; }
     .dng { color: var(--out); }
 
+    /* Redesigned Records & Security (set) Page */
+    .set-hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffffff24;
+      border: 1px solid #ffffff38;
+      color: #fff;
+      margin-top: 6px;
+    }
+    .set-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; }
+    .set-dot.loc { background: #fbbf24; }
+    .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .set-grid button { width: 100%; margin-top: 0; font-size: 13px; padding: 10px 8px; text-align: center; }
+    .set-sec-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--mut);
+      margin: 18px 2px 8px;
+      font-weight: 700;
+    }
+    .set-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
     /* Forms */
     label {
       display: block;
@@ -253,7 +294,7 @@
       color: var(--mut);
       margin-bottom: 11px;
     }
-    input, select {
+    input, select, textarea {
       display: block;
       width: 100%;
       margin-top: 4px;
@@ -267,6 +308,7 @@
       border-radius: 10px;
       padding: 11px;
     }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; min-height: 96px; resize: vertical; }
     .err { color: var(--out); min-height: 1em; margin: 4px 0; font-size: 14px; }
 
     /* Bottom Navigation */
@@ -330,27 +372,80 @@
     nav button.on svg { transform: translateY(-3px) scale(1.16); }
     nav button:active svg { transform: scale(.82); }
 
-    /* Floating Action Button */
-    #fab {
+    /* Floating Action Buttons (Add + Calculator) */
+    #fab, #calc-fab {
       position: fixed;
       z-index: 13;
       right: 18px;
+      border-radius: 50%;
+      line-height: 1;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px #0005;
+      transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), opacity .25s;
+    }
+    #fab {
       bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       width: 56px;
       height: 56px;
-      border-radius: 50%;
       font-size: 30px;
-      line-height: 1;
-      padding: 0;
       background: linear-gradient(135deg, var(--a1), var(--a2));
       color: #fff;
       border: 2px solid var(--gold);
-      box-shadow: 0 4px 12px #0005;
       animation: pop .55s cubic-bezier(.34, 1.56, .64, 1) .25s backwards;
-      transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), opacity .25s;
+    }
+    #calc-fab {
+      bottom: calc(142px + env(safe-area-inset-bottom, 0px));
+      width: 44px;
+      height: 44px;
+      font-size: 18px;
+      background: var(--card);
+      color: var(--tx);
+      border: 1.5px solid var(--bd);
     }
     #fab:active { transform: scale(.88) rotate(90deg); }
-    #fab.away { transform: translateY(90px) scale(.8); opacity: 0; pointer-events: none; }
+    #calc-fab:active { transform: scale(.88); }
+    #fab.away, #calc-fab.away { transform: translateY(90px) scale(.8); opacity: 0; pointer-events: none; }
+
+    /* Floating Calculator Overlay */
+    #calc-box {
+      position: fixed;
+      z-index: 25;
+      right: 14px;
+      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      width: 268px;
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 14px 36px #00000038;
+      animation: pop .2s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    .calc-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .calc-hd b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+    .calc-hd button { padding: 4px 9px; font-size: 13px; border-radius: 8px; }
+    .calc-disp {
+      background: var(--bg);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: right;
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-bottom: 8px;
+      min-height: 52px;
+    }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .calc-grid button { padding: 12px 0; font-size: 16px; font-weight: 600; border-radius: 10px; background: var(--bg); }
+    .calc-grid button.op { background: color-mix(in srgb, var(--a1) 14%, var(--card)); color: var(--a1); border-color: color-mix(in srgb, var(--a1) 30%, var(--bd)); }
+    .calc-grid button.eq { background: linear-gradient(135deg, var(--a1), var(--a2)); color: #fff; border: 0; }
+    .calc-use { width: 100%; margin-top: 8px; background: var(--gold); color: #1c1917; border: 0; font-weight: 700; font-size: 13px; padding: 9px; }
 
     /* Modal Sheet */
     #sheet {
@@ -541,7 +636,7 @@
       main { margin: 0 0 0 272px; max-width: 680px; }
     }
 
-    /* Animations */
+    /* Animations (including Swipe Slide) */
     @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
@@ -549,6 +644,10 @@
     @keyframes ring { 0% { box-shadow: 0 0 0 0 #d4af3777; } 100% { box-shadow: 0 0 0 26px #d4af3700; } }
     @keyframes shine { to { transform: translateX(130%); } }
     @keyframes drift { 0%, 100% { background-position: 0 0, 0 0, 0% 30%; } 50% { background-position: 0 0, 0 0, 100% 70%; } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+    @keyframes slideInLeft { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+    .slide-next { animation: slideInRight .26s cubic-bezier(.2, .8, .2, 1) both; }
+    .slide-prev { animation: slideInLeft .26s cubic-bezier(.2, .8, .2, 1) both; }
     .go .banner { animation: fadeIn .45s both; }
     .go .row, .go .card, .go .bar { animation: rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
     .cbox > * { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
@@ -564,6 +663,24 @@
     #side.open button.it:nth-of-type(5) { animation-delay: .25s; }
     #side.open button.it:nth-of-type(6) { animation-delay: .3s; }
     #side.open button.it:nth-of-type(7) { animation-delay: .35s; }
+
+    /* Print / Save as PDF Stylesheet */
+    #print-area { display: none; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      #cover, nav, #side, #scrim, #fab, #calc-fab, #calc-box, #sheet, main { display: none !important; }
+      #print-area { display: block !important; padding: 16px; font-family: system-ui, -apple-system, sans-serif; color: #111; }
+      #print-area h1 { margin: 0 0 4px; font-size: 22px; }
+      #print-area h2 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #444; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+      #print-area .p-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+      #print-area .p-stat { border: 1px solid #ddd; border-radius: 6px; padding: 8px; }
+      #print-area .p-stat small { display: block; color: #555; font-size: 11px; }
+      #print-area .p-stat b { font-size: 15px; }
+      #print-area table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+      #print-area th, #print-area td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+      #print-area th { background: #f3f4f6; }
+      #print-area .num { text-align: right; font-variant-numeric: tabular-nums; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *:before, *:after { animation: none !important; transition: none !important; }
     }
@@ -582,6 +699,40 @@
 
   <!-- Main Content -->
   <main id="main"></main>
+
+  <!-- Dedicated Print-to-PDF Container -->
+  <div id="print-area"></div>
+
+  <!-- Floating Calculator Button & Panel -->
+  <button id="calc-fab" data-a="calc" aria-label="Calculator" title="Calculator" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="8" y2="18.01"/><line x1="12" y1="18" x2="16" y2="18"/></svg>
+  </button>
+  <div id="calc-box" hidden>
+    <div class="calc-hd"><b>Calculator</b><button id="calc-close" type="button">✕</button></div>
+    <div class="calc-disp" id="calc-disp">0</div>
+    <div class="calc-grid" id="calc-keys">
+      <button type="button" class="op" data-k="C">C</button>
+      <button type="button" class="op" data-k="B">⌫</button>
+      <button type="button" class="op" data-k="%">%</button>
+      <button type="button" class="op" data-k="/">÷</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" class="op" data-k="*">×</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" class="op" data-k="-">−</button>
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" class="op" data-k="+">+</button>
+      <button type="button" data-k="0" style="grid-column:span 2">0</button>
+      <button type="button" data-k=".">.</button>
+      <button type="button" class="eq" data-k="=">=</button>
+    </div>
+    <button type="button" class="calc-use" id="calc-use">Insert into Amount</button>
+  </div>
 
   <!-- Contextual Floating Action Button -->
   <button id="fab" data-a="add" aria-label="Add entry" hidden>+</button>
@@ -622,25 +773,33 @@
       <small id="sb-status">Saved locally on this device.</small>
     </div>
   </aside>
- 
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script>
     /* =====================================================================
-     * OPTIONAL: FIREBASE CLOUD SYNC SLOT
-     * To sync across devices later, paste your Firebase config below and
-     * replace the localStorage adapter `col` with Firebase Firestore.
+     * DEFAULT FIREBASE CONFIG + USER BYO (OWN CLOUD) OVERRIDE
      * ===================================================================== */
-    const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDfWuUOmkjdJX707OlKGlvNy4-dKtc4ij0",
-  authDomain: "my-money-register-4da76.firebaseapp.com",
-  projectId: "my-money-register-4da76",
-  storageBucket: "my-money-register-4da76.firebasestorage.app",
-  messagingSenderId: "142223664158",
-  appId: "1:142223664158:web:594b49a3ea00fea762fa0f"
-};
-
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDfWuUOmkjdJX707OlKGlvNy4-dKtc4ij0",
+      authDomain: "my-money-register-4da76.firebaseapp.com",
+      projectId: "my-money-register-4da76",
+      storageBucket: "my-money-register-4da76.firebasestorage.app",
+      messagingSenderId: "142223664158",
+      appId: "1:142223664158:web:594b49a3ea00fea762fa0f"
+    };
+    const BYO_KEY = 'mjp-byo-firebase';
+    function getCustomFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(BYO_KEY);
+        if (!raw) return null;
+        const c = JSON.parse(raw);
+        return (c && c.apiKey && c.projectId && c.appId) ? c : null;
+      } catch (e) { return null; }
+    }
+    const ACTIVE_FIREBASE_CONFIG = getCustomFirebaseConfig() || DEFAULT_FIREBASE_CONFIG;
+    const isUsingCustomFirebase = !!getCustomFirebaseConfig();
 
     /* =====================================================================
      * HELPERS & STATE
@@ -652,6 +811,7 @@
     const CO = ['Food', 'Travel', 'Bills', 'Shopping', 'Health', 'Education', 'Family', 'Other'];
     const CI = ['Salary', 'Freelance', 'Gift', 'Other'];
     const STORE_KEY = 'mjp-money-v1';
+    const TAB_ORDER = ['home', 'tx', 'loan', 'set'];
 
     function today() {
       const d = new Date();
@@ -659,9 +819,9 @@
     }
 
     let items = [], cfg = null, tab = 'home', m = today().slice(0, 7);
-    let flt = 'all', ld = 'lent', ls = 'open', lv = 'list', anim = 0;
+    let flt = 'all', ld = 'lent', ls = 'open', lv = 'list', anim = 0, slideDir = '';
     let per = 'month', cf = '', ct = '', q = '', so = 'new';
-    let CH = [], CHD = 1, col = null, uid = 'local', gated = 0;
+    let CH = [], CHD = 1, col = null, uid = 'local', gated = 0, unlocked = false;
     let fbUser = null, unsubSnap = null;
 
     async function signInGoogle() {
@@ -679,12 +839,6 @@
 
     async function signOutGoogle() {
       await firebase.auth().signOut();
-    }
-
-    // Writes go to the offline cache at once; we do not wait for the server.
-    function fire(p) {
-      p.catch(e => alert('A change could not be saved to your Google account: ' + e.message));
-      return Promise.resolve();
     }
 
     function setStatus(t) { const st = $('#sb-status'); if (st) st.textContent = t; }
@@ -714,7 +868,6 @@
       }
     }
 
-    /* Records saved on this device that are not yet in the Google account */
     const localOnly = () => {
       if (!fbUser) return [];
       const have = new Set(items.map(i => i.id));
@@ -744,7 +897,6 @@
           add.slice(i, i + 400).forEach(([id, v]) => batch.set(ref.doc(id), v));
           await batch.commit();
         }
-        // Remove from this device only what the account now holds unchanged; keep a safety copy.
         const map = readStore();
         localStorage.setItem(STORE_KEY + '-before-move', JSON.stringify(map));
         local.forEach(([id, v]) => { if (!cloud.has(id) || stable(cloud.get(id)) === stable(v)) delete map[id]; });
@@ -783,7 +935,7 @@
     const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00'));
 
     /* =====================================================================
-     * STANDALONE LOCALSTORAGE ADAPTER (Firestore-like interface)
+     * STANDALONE LOCALSTORAGE ADAPTER
      * ===================================================================== */
     const listeners = new Set();
 
@@ -1072,7 +1224,10 @@
         R('Repayments made', fmt(pay('borrowed')), 'out') +
         R('Receivable (current)', tot('lent')) +
         R('Payable (current)', tot('borrowed')) +
-        `</div><button class="pri" data-a="expm">Download this month (CSV)</button><p id="xm" class="mut"></p></div>`;
+        `</div>
+        <button class="pri" data-a="pdfm">Save Monthly Report as PDF</button>
+        <button class="ghostb" data-a="expm">Download this month (CSV)</button>
+        <p id="xm" class="mut"></p></div>`;
     };
 
     V.bud = () => {
@@ -1103,61 +1258,78 @@
         '</div>';
     };
 
+    /* REDESIGNED RECORDS & SECURITY PAGE */
     V.set = () => {
       const p = cfg && cfg.pin;
       const totalRecords = items.filter(i => i.k !== 'cfg').length;
-      return ban('Records', '<h1>Security &amp; Backup</h1><small>Standalone browser storage — no Claude account required.</small>') +
+      const modeBadge = fbUser
+        ? `<span class="set-hero-pill"><i class="set-dot"></i>${isUsingCustomFirebase ? 'Your Own Firebase' : 'Google Cloud Sync'}</span>`
+        : `<span class="set-hero-pill"><i class="set-dot loc"></i>Local Device Storage</span>`;
+      return ban('Records & Security', `<h1>Settings &amp; Backup</h1><small>Manage cloud sync, PIN lock, PDF reports and portable backups.</small><br>${modeBadge}`) +
         `<div class="pg">
           ${moveHtml()}
-                    <div class="card">
-            <h4>Storage Status</h4>
-            <p>${fbUser ? 'Signed in as ' + E(fbUser.email || fbUser.uid) : 'Not signed in — entries stay local until you sign in.'}</p>
-            <small><b>${totalRecords}</b> total records in <code>${E(fbUser ? 'Firestore (Cloud)' : STORE_KEY)}</code></small>
+          <div class="set-sec-title">Cloud &amp; Data Ownership</div>
+          <div class="card">
+            <div class="set-stat">
+              <span><b>${totalRecords}</b> total records</span>
+              <small><code>${E(fbUser ? (isUsingCustomFirebase ? ACTIVE_FIREBASE_CONFIG.projectId : 'Firestore') : STORE_KEY)}</code></small>
+            </div>
+            <p>${fbUser ? 'Signed in as <b>' + E(fbUser.email || fbUser.uid) + '</b>.' : 'Sign in with Google to sync across devices, or connect your own Firebase project.'}</p>
             ${fbUser
               ? '<button class="ghostb" data-a="gsignout">Sign out of Google</button>'
               : '<button class="pri" data-a="gsignin">Sign in with Google</button>'}
+            <button class="ghostb" data-a="byofb">${isUsingCustomFirebase ? 'Manage Custom Firebase Project' : 'Use My Own Firebase Project'}</button>
           </div>
 
-          
+          <div class="set-sec-title">Security &amp; Appearance</div>
           <div class="card">
             <h4>Access PIN</h4>
-            <p>${p ? 'A 4-digit PIN protects this register each time it is opened.' : 'No PIN is set. Add one so that others cannot open your register.'}</p>
-            <button class="pri" data-a="pin">${p ? 'Change or Remove PIN' : 'Set PIN'}</button>
-            ${p ? '<button class="ghostb" data-a="lock">Lock Now</button>' : ''}
+            <p>${p ? 'A 4-digit PIN protects this register when opened.' : 'No PIN is set. Add one to keep your register private.'}</p>
+            <div class="${p ? 'set-grid' : ''}">
+              <button class="pri" data-a="pin">${p ? 'Change PIN' : 'Set 4-Digit PIN'}</button>
+              ${p ? '<button class="ghostb" data-a="lock">Lock Now</button>' : ''}
+            </div>
+            <h4 style="margin-top:16px">Appearance</h4>
+            ${chips([['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], theme, 'th')}
           </div>
+
+          <div class="set-sec-title">PDF Reports &amp; Backups</div>
           <div class="card">
-            <h4>Appearance</h4>
-            <p>Choose how the app looks on this device.</p>
-            ${chips([['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], theme, 'th')}
+            <h4>Export</h4>
+            <p>Save clean PDF reports, spreadsheet CSVs, or lossless JSON backups.</p>
+            <button class="pri" data-a="pdffull">Export Full Backup (PDF)</button>
+            <div class="set-grid">
+              <button data-a="pdfm">Month Report (PDF)</button>
+              <button data-a="expjson">JSON Backup</button>
+              <button data-a="exp">Full CSV</button>
+              <button data-a="expm">Month CSV</button>
+            </div>
+            <p id="xm" class="mut" style="margin:10px 0 0"></p>
           </div>
+
+          <div class="set-sec-title">Import &amp; Past Records</div>
           <div class="card">
-            <h4>Previous Records &amp; Import</h4>
-            <p>Add entries from earlier dates, import a CSV backup (with duplicate detection and review checklist), or restore a full JSON backup.</p>
             <button class="pri" data-a="prev">Add Previous Entry</button>
-            <button class="ghostb" data-a="impcsv">Import CSV</button>
-            <button class="ghostb" data-a="impjson">Import JSON Backup</button>
-          </div>
-          <div class="card">
-            <h4>Backup</h4>
-            <p>Download a spreadsheet (CSV) or a 100% lossless full-state backup (JSON) including budgets, recurring entries, loans and repayments. Your PIN is not included.</p>
-            <button class="pri" data-a="exp">Export Full Backup (CSV)</button>
-            <button class="ghostb" data-a="expjson">Export JSON Backup</button>
-            <p id="xm" class="mut" style="margin:8px 0 0"></p>
+            <div class="set-grid">
+              <button data-a="impjson">Restore JSON</button>
+              <button data-a="impcsv">Import CSV</button>
+            </div>
           </div>
         </div>`;
     };
 
     /* =====================================================================
-     * RENDER & MOTION
+     * RENDER, MOTION & SWIPE NAVIGATION
      * ===================================================================== */
     const openSide = () => { $('#side').classList.add('open'); $('#scrim').hidden = false; };
     const closeSide = () => { $('#side').classList.remove('open'); $('#scrim').hidden = true; };
     const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
     let ly = 0;
     addEventListener('scroll', () => {
-      const y = scrollY, f = $('#fab');
-      if (y > ly + 6 && y > 120) f.classList.add('away');
-      else if (y < ly - 6 || y < 120) f.classList.remove('away');
+      const y = scrollY, f = $('#fab'), cf = $('#calc-fab');
+      const away = y > ly + 6 && y > 120;
+      if (away) { f.classList.add('away'); cf.classList.add('away'); }
+      else if (y < ly - 6 || y < 120) { f.classList.remove('away'); cf.classList.remove('away'); }
       ly = y;
     }, { passive: true });
 
@@ -1176,12 +1348,20 @@
     function render() {
       document.body.dataset.tab = tab;
       A('nav [data-t],#side [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
-      $('#fab').hidden = tab === 'set' || tab === 'rep' || !col;
+      const hideFabs = tab === 'set' || tab === 'rep' || !col;
+      $('#fab').hidden = hideFabs;
+      $('#calc-fab').hidden = !col || !cv.hidden;
       $('#sblock').hidden = !(cfg && cfg.pin);
       const mm = $('#main'), ix = { home: 0, tx: 1, loan: 2, set: 3 }[tab], nd = $('#ind');
       mm.innerHTML = V[tab]();
       nd.style.opacity = ix == null ? 0 : 1;
       nd.style.transform = 'translateX(' + (ix || 0) * 100 + '%)';
+      mm.classList.remove('slide-next', 'slide-prev');
+      if (slideDir && !RM) {
+        void mm.offsetWidth;
+        mm.classList.add(slideDir === 'next' ? 'slide-next' : 'slide-prev');
+        slideDir = '';
+      }
       if (anim && !RM) {
         anim = 0;
         mm.classList.remove('go');
@@ -1195,12 +1375,158 @@
       }
     }
 
+    /* Horizontal Swipe to Navigate Main Tabs */
+    let swX = 0, swY = 0, swActive = false;
+    $('#main').addEventListener('touchstart', e => {
+      if (!$('#sheet').hidden || !cv.hidden || $('#side').classList.contains('open')) return;
+      if (e.target.closest('input,select,textarea,svg,.seg')) return;
+      const t = e.touches[0];
+      swX = t.clientX;
+      swY = t.clientY;
+      swActive = true;
+    }, { passive: true });
+    $('#main').addEventListener('touchend', e => {
+      if (!swActive) return;
+      swActive = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - swX, dy = t.clientY - swY;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const idx = TAB_ORDER.indexOf(tab);
+        if (idx === -1) return;
+        if (dx < 0 && idx < TAB_ORDER.length - 1) {
+          tab = TAB_ORDER[idx + 1];
+          slideDir = 'next';
+          render();
+          scrollTo(0, 0);
+        } else if (dx > 0 && idx > 0) {
+          tab = TAB_ORDER[idx - 1];
+          slideDir = 'prev';
+          render();
+          scrollTo(0, 0);
+        }
+      }
+    }, { passive: true });
+
     /* =====================================================================
-     * COVER PAGE & PIN LOCK (SHA-256)
+     * FLOATING CALCULATOR
+     * ===================================================================== */
+    let calcExpr = '';
+    const calcDisp = $('#calc-disp'), calcBox = $('#calc-box');
+    function updateCalcDisp() {
+      calcDisp.textContent = calcExpr || '0';
+    }
+    function evalCalc(expr) {
+      const clean = String(expr || '').replace(/[^0-9+\-*/.%() ]/g, '');
+      if (!clean) return '0';
+      try {
+        const fn = new Function('return (' + clean.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)') + ')');
+        const val = fn();
+        if (!isFinite(val)) return 'Error';
+        return String(Math.round(val * 100) / 100);
+      } catch (e) { return 'Error'; }
+    }
+    $('#calc-close').onclick = () => { calcBox.hidden = true; };
+    $('#calc-keys').addEventListener('click', e => {
+      const b = e.target.closest('button[data-k]');
+      if (!b) return;
+      const k = b.dataset.k;
+      if (k === 'C') calcExpr = '';
+      else if (k === 'B') calcExpr = calcExpr.slice(0, -1);
+      else if (k === '=') calcExpr = evalCalc(calcExpr);
+      else {
+        if (calcExpr === 'Error') calcExpr = '';
+        calcExpr += k;
+      }
+      updateCalcDisp();
+    });
+    $('#calc-use').onclick = () => {
+      const val = parseFloat(evalCalc(calcExpr || calcDisp.textContent));
+      if (!isNaN(val) && isFinite(val)) {
+        const am = $('#am') || $('#pa');
+        if (am) {
+          am.value = Math.abs(val);
+          am.focus();
+          calcBox.hidden = true;
+        } else {
+          navigator.clipboard?.writeText(String(Math.abs(val))).catch(() => {});
+          calcDisp.textContent = 'Copied ' + Math.abs(val);
+          setTimeout(updateCalcDisp, 1200);
+        }
+      }
+    };
+
+    /* =====================================================================
+     * PDF REPORT & FULL BACKUP GENERATOR (Zero-Dependency Print-to-PDF)
+     * ===================================================================== */
+    function printPdf(onlyMonth) {
+      const T = TX().filter(i => !onlyMonth || (i.date || '').startsWith(m)).sort(cmp);
+      const L = LN().filter(l => !onlyMonth || (l.date || '').startsWith(m)).sort(cmp);
+      const inc = sum(T.filter(i => i.type === 'in'));
+      const out = sum(T.filter(i => i.type === 'out'));
+      const net = R2(inc - out);
+      const recv = R2(L.filter(l => l.dir === 'lent').reduce((s, l) => s + rem(l), 0));
+      const pay = R2(L.filter(l => l.dir === 'borrowed').reduce((s, l) => s + rem(l), 0));
+      const title = onlyMonth ? 'Monthly Report — ' + mname(m) : 'Full Account Backup';
+      const pa = $('#print-area');
+      pa.innerHTML = `
+        <h1>My Money — ${E(title)}</h1>
+        <small>Generated on ${fd(today())} · ${T.length} transactions, ${L.length} loan entries</small>
+        <div class="p-grid">
+          <div class="p-stat"><small>Total Income</small><b>${fmt(inc)}</b></div>
+          <div class="p-stat"><small>Total Expenditure</small><b>${fmt(out)}</b></div>
+          <div class="p-stat"><small>Net</small><b>${fmt(net)}</b></div>
+          <div class="p-stat"><small>To Receive / Pay</small><b>${fmt(recv)} / ${fmt(pay)}</b></div>
+        </div>
+        <h2>Transactions</h2>
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Remarks</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            ${T.length ? T.map(i => `<tr><td>${E(i.date)}</td><td>${i.type === 'in' ? 'Income' : 'Expense'}</td><td>${E(i.cat)}</td><td>${E(i.note || '')}</td><td class="num">${i.type === 'in' ? '+' : '−'}${fmt(i.amt)}</td></tr>`).join('') : '<tr><td colspan="5">No transactions.</td></tr>'}
+          </tbody>
+        </table>
+        <h2>Lending &amp; Borrowing</h2>
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Status / Due</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
+          <tbody>
+            ${L.length ? L.map(l => `<tr><td>${E(l.date)}</td><td>${l.dir === 'lent' ? 'Lent' : 'Borrowed'}</td><td>${E(l.person)}</td><td>${rem(l) > 0.001 ? (l.due ? 'Due ' + E(l.due) : 'Pending') : 'Settled'}</td><td class="num">${fmt(l.amt)}</td><td class="num">${fmt(rem(l))}</td></tr>`).join('') : '<tr><td colspan="6">No loan entries.</td></tr>'}
+          </tbody>
+        </table>`;
+      window.print();
+    }
+
+    /* =====================================================================
+     * BYO (USER-SUPPLIED) FIREBASE CONFIG SHEET
+     * ===================================================================== */
+    function byoFirebaseForm() {
+      const cur = getCustomFirebaseConfig();
+      sheet(`<h3>Use Your Own Firebase</h3>
+        <p class="mut">Paste your Firebase web config JSON below so your data is stored strictly in your own Google Cloud project.</p>
+        <label>Firebase Config JSON<textarea id="byo-json" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'>${cur ? E(JSON.stringify(cur, null, 2)) : ''}</textarea></label>
+        <p class="err" id="er"></p>
+        <button class="pri" id="byo-save">Save &amp; Switch Cloud</button>
+        ${cur ? '<button class="dng" id="byo-reset">Revert to Default Project</button>' : ''}`);
+      $('#byo-save').onclick = () => {
+        try {
+          const parsed = JSON.parse($('#byo-json').value.trim());
+          if (!parsed.apiKey || !parsed.projectId || !parsed.appId) throw new Error('Missing apiKey, projectId, or appId.');
+          localStorage.setItem(BYO_KEY, JSON.stringify(parsed));
+          location.reload();
+        } catch (e) {
+          $('#er').textContent = 'Invalid JSON config: ' + e.message;
+        }
+      };
+      if ($('#byo-reset')) $('#byo-reset').onclick = () => {
+        localStorage.removeItem(BYO_KEY);
+        location.reload();
+      };
+    }
+
+    /* =====================================================================
+     * COVER PAGE & PIN LOCK (SHA-256) — FIXED `unlocked` STATE
      * ===================================================================== */
     const cv = $('#cover'), LOGO = '<div class="logo">₹</div><h1 class="ct">My Money</h1><p class="cs">Personal Accounts Register</p>';
-    function cover(h) { cv.hidden = false; cv.innerHTML = '<div class="cbox">' + LOGO + h + '</div>'; }
-    function door() { cv.hidden = true; anim = 1; render(); }
+    function cover(h) { cv.hidden = false; $('#calc-fab').hidden = true; calcBox.hidden = true; cv.innerHTML = '<div class="cbox">' + LOGO + h + '</div>'; }
+    function door() { unlocked = true; cv.hidden = true; anim = 1; render(); }
 
     async function hp(p) {
       try {
@@ -1217,7 +1543,7 @@
     const pinIn = (id, ph) => `<input id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${ph}">`;
 
     function welcome() {
-      cover('<p class="cd">A private register for your income, expenditure, loans and borrowings, saved locally in your browser with CSV &amp; JSON backup.</p><button class="gold" id="c1">Get Started</button>');
+      cover('<p class="cd">A private register for your income, expenditure, loans and borrowings, saved locally in your browser with PDF, CSV &amp; JSON backup.</p><button class="gold" id="c1">Get Started</button>');
       $('#c1').onclick = () => setpin('first');
     }
 
@@ -1238,6 +1564,7 @@
     }
 
     function lock() {
+      unlocked = false;
       cover(`<p class="cd">Enter your PIN to open the register.</p>${pinIn('p1', 'PIN')}<p class="cerr" id="ce"></p><button class="gold" id="c1">Unlock</button><button class="ghost" id="c2">Forgot PIN?</button>`);
       const go = async () => {
         if (await hp($('#p1').value) === cfg.pin) door();
@@ -1534,7 +1861,7 @@
     }
 
     /* =====================================================================
-     * BROWSER-NATIVE BACKUP & IMPORT (CSV + LOSSLESS JSON)
+     * BACKUP & IMPORT (CSV + LOSSLESS JSON)
      * ===================================================================== */
     function triggerDownload(filename, content, mime) {
       const blob = new Blob([content], { type: mime });
@@ -1766,6 +2093,10 @@
         exp: () => exportCsv(0),
         expm: () => exportCsv(1),
         expjson: () => exportJson(),
+        pdfm: () => printPdf(true),
+        pdffull: () => printPdf(false),
+        byofb: () => byoFirebaseForm(),
+        calc: () => { calcBox.hidden = !calcBox.hidden; },
         gsignin: () => signInGoogle().catch(e => {
           const msg = (e && e.code ? e.code + ': ' : '') + (e && e.message ? e.message : 'Google sign-in failed.');
           alert(msg);
@@ -1786,7 +2117,7 @@
     });
 
     /* =====================================================================
-     * BOOTSTRAP APP (Immediate localStorage startup)
+     * BOOTSTRAP APP (Fixed `unlocked` guard)
      * ===================================================================== */
     function process(s) {
       const L = s.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1795,8 +2126,8 @@
       cfg = c;
       if (!gated) {
         gated = 1;
-        c ? (c.pin ? lock() : enter()) : welcome();
-      } else if (c && c.pin && cv.hidden) {
+        c ? (c.pin && !unlocked ? lock() : enter()) : welcome();
+      } else if (c && c.pin && !unlocked && cv.hidden) {
         lock();
       }
       if (cv.hidden) render();
@@ -1814,13 +2145,13 @@
         if (cd) cd.textContent = msg;
       };
 
-      const hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !String(FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
+      const hasConfig = ACTIVE_FIREBASE_CONFIG && ACTIVE_FIREBASE_CONFIG.apiKey && !String(ACTIVE_FIREBASE_CONFIG.apiKey).includes('YOUR_REAL_');
       if (!hasConfig || typeof firebase === 'undefined') {
         startLocalMode('Saved locally on this device.');
         return;
       }
 
-      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      if (!firebase.apps.length) firebase.initializeApp(ACTIVE_FIREBASE_CONFIG);
 
       const db = firebase.firestore();
       try {
@@ -1851,11 +2182,10 @@
         col = fsCol;
         setStatus(navigator.onLine ? 'Syncing with Google…' : 'Offline — opening cached Google records…');
 
-        // Only fall back to cover prompt after giving Firestore cache a moment to respond
         bootTimer = setTimeout(() => {
           if (!gated) {
             gated = 1;
-            cfg ? (cfg.pin ? lock() : enter()) : welcome();
+            cfg ? (cfg.pin && !unlocked ? lock() : enter()) : welcome();
           }
         }, 5000);
 
@@ -1883,7 +2213,7 @@
             setStatus('Offline — using cached Google records.');
             if (!gated) {
               gated = 1;
-              cfg ? (cfg.pin ? lock() : enter()) : welcome();
+              cfg ? (cfg.pin && !unlocked ? lock() : enter()) : welcome();
             }
           }
         );
