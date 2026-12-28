@@ -810,8 +810,10 @@
 
     const CO = ['Food', 'Travel', 'Bills', 'Shopping', 'Health', 'Education', 'Family', 'Other'];
     const CI = ['Salary', 'Freelance', 'Gift', 'Other'];
+    const ACC = ['UPI', 'Cash', 'Other'];
     const STORE_KEY = 'mjp-money-v1';
     const TAB_ORDER = ['home', 'tx', 'loan', 'set'];
+    const accOf = i => ACC.includes(i.acc) ? i.acc : 'Other';
 
     function today() {
       const d = new Date();
@@ -819,7 +821,7 @@
     }
 
     let items = [], cfg = null, tab = 'home', m = today().slice(0, 7);
-    let flt = 'all', ld = 'lent', ls = 'open', lv = 'list', anim = 0, slideDir = '';
+    let flt = 'all', accFlt = 'all', ld = 'lent', ls = 'open', lv = 'list', anim = 0, slideDir = '';
     let per = 'month', cf = '', ct = '', q = '', so = 'new';
     let CH = [], CHD = 1, col = null, uid = 'local', gated = 0, unlocked = false;
     let fbUser = null, unsubSnap = null;
@@ -1040,9 +1042,9 @@
     const MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const mnav = () => `<div class="mn"><button data-a="pm" aria-label="Previous month">‹</button><b>${mname(m)}</b><button data-a="nm" aria-label="Next month">›</button></div>`;
     const ban = (eb, h) => `<div class="banner"><div class="top"><button class="menu" data-a="menu" aria-label="Open menu">${MENU}</button><small class="eb">${eb}</small></div>${h}</div>`;
-    const chips = (o, cur, a) => `<div class="seg${a === 's' || a === 'v' || a === 'p' ? ' sm' : ''}">${o.map(([v, t]) => `<button data-a="${a}" data-v="${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    const chips = (o, cur, a) => `<div class="seg${a === 's' || a === 'v' || a === 'p' || a === 'ac' ? ' sm' : ''}">${o.map(([v, t]) => `<button data-a="${a}" data-v="${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const rows = l => l.length
-      ? l.map(i => `<div class="row ${i.type}" data-tx="${E(i.id)}"><div><b>${E(i.cat)}</b><small>${[i.note, fd(i.date)].filter(Boolean).map(E).join(' · ')}</small></div><span class="${i.type}">${i.type === 'in' ? '+' : '−'}${fmt(i.amt)}</span></div>`).join('')
+      ? l.map(i => `<div class="row ${i.type}" data-tx="${E(i.id)}"><div><b>${E(i.cat)}</b><small>${[accOf(i), i.note, fd(i.date)].filter(Boolean).map(E).join(' · ')}</small></div><span class="${i.type}">${i.type === 'in' ? '+' : '−'}${fmt(i.amt)}</span></div>`).join('')
       : '<p class="mut">No entries to show.</p>';
 
     const TX = () => items.filter(i => i.k === 'tx');
@@ -1121,7 +1123,8 @@
       const l = TX().filter(i =>
         (k || (i.date || '').startsWith(m)) &&
         (flt === 'all' || i.type === flt) &&
-        (!k || ((i.cat || '') + ' ' + (i.note || '') + ' ' + i.amt).toLowerCase().includes(k))
+        (accFlt === 'all' || accOf(i) === accFlt) &&
+        (!k || ((i.cat || '') + ' ' + accOf(i) + ' ' + (i.note || '') + ' ' + i.amt).toLowerCase().includes(k))
       );
       l.sort(
         so === 'old' ? (a, b) => -cmp(a, b) :
@@ -1142,12 +1145,15 @@
       const L = LN();
       const get = R2(L.filter(l => l.dir === 'lent').reduce((s, l) => s + rem(l), 0));
       const owe = R2(L.filter(l => l.dir === 'borrowed').reduce((s, l) => s + rem(l), 0));
+      const accBal = a => R2(sum(T.filter(i => accOf(i) === a && i.type === 'in')) - sum(T.filter(i => accOf(i) === a && i.type === 'out')));
+      const upiB = accBal('UPI'), cashB = accBal('Cash'), othB = accBal('Other');
       const by = {};
       tx.filter(i => i.type === 'out').forEach(i => by[i.cat] = (by[i.cat] || 0) + i.amt);
       const cats = Object.entries(by).sort((a, b) => b[1] - a[1]);
 
       return ban('Statement of Account', plabel() + `<small>Net for the period</small><div class="big" data-n="${net}">${fmt(net)}</div><div class="two tr"><div><small>Income</small><b>${fmt(inc)}</b></div><div><small>Expenditure</small><b>${fmt(out)}</b></div></div>`) +
         `<div class="pg">${pchips()}<div class="two"><div class="card"><small>Available balance</small><b class="${bal < 0 ? 'out' : 'in'}">${fmt(bal)}</b></div><div class="card"><small>Net worth</small><b class="${bal + get - owe < 0 ? 'out' : 'in'}">${fmt(R2(bal + get - owe))}</b></div><div class="card"><small>To receive</small><b class="in">${fmt(get)}</b></div><div class="card"><small>To pay</small><b class="out">${fmt(owe)}</b></div></div>` +
+        `<h2>Balance by account</h2><div class="seg" style="margin-bottom:12px"><div class="card" style="flex:1;margin:0;padding:12px"><small>UPI</small><b class="${upiB < 0 ? 'out' : 'in'}" style="display:block;font-size:17px">${fmt(upiB)}</b></div><div class="card" style="flex:1;margin:0;padding:12px"><small>Cash</small><b class="${cashB < 0 ? 'out' : 'in'}" style="display:block;font-size:17px">${fmt(cashB)}</b></div><div class="card" style="flex:1;margin:0;padding:12px"><small>Other</small><b class="${othB < 0 ? 'out' : 'in'}" style="display:block;font-size:17px">${fmt(othB)}</b></div></div>` +
         moveHtml() + pendHtml() + chart(tx) +
         '<h2>Expenditure by category</h2>' +
         (cats.length ? '<div class="card">' + cats.map(([c, v]) => `<div class="bar"><span>${E(c)}</span><div><i style="width:${Math.max(4, v / out * 100)}%"></i></div><b>${fmt(v)}</b></div>`).join('') + '</div>' : '<p class="mut">No expenditure in this period.</p>') +
@@ -1158,6 +1164,7 @@
     V.tx = () => ban('Ledger', mnav() + '<small>Income and expenditure entries</small>') +
       `<div class="pg"><div class="sl">` +
       chips([['all', 'All'], ['in', 'Income'], ['out', 'Expenditure']], flt, 'f') +
+      chips([['all', 'All'], ['UPI', 'UPI'], ['Cash', 'Cash'], ['Other', 'Other']], accFlt, 'ac') +
       `<div class="two" style="grid-template-columns:1fr 112px;gap:8px;margin-bottom:10px"><input id="q" type="search" placeholder="Search entries" style="font-size:14px;padding:10px" value="${E(q)}" aria-label="Search"><select id="so" aria-label="Sort" style="font-size:14px;padding:10px 8px">${[['new', 'Newest'], ['old', 'Oldest'], ['hi', 'Highest'], ['lo', 'Lowest']].map(([v, t]) => `<option value="${v}"${v === so ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` +
       `<div id="ll">${ledgerList()}</div></div></div>`;
 
@@ -1479,9 +1486,9 @@
         </div>
         <h2>Transactions</h2>
         <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Remarks</th><th class="num">Amount</th></tr></thead>
+          <thead><tr><th>Date</th><th>Type</th><th>Account</th><th>Category</th><th>Remarks</th><th class="num">Amount</th></tr></thead>
           <tbody>
-            ${T.length ? T.map(i => `<tr><td>${E(i.date)}</td><td>${i.type === 'in' ? 'Income' : 'Expense'}</td><td>${E(i.cat)}</td><td>${E(i.note || '')}</td><td class="num">${i.type === 'in' ? '+' : '−'}${fmt(i.amt)}</td></tr>`).join('') : '<tr><td colspan="5">No transactions.</td></tr>'}
+            ${T.length ? T.map(i => `<tr><td>${E(i.date)}</td><td>${i.type === 'in' ? 'Income' : 'Expense'}</td><td>${E(accOf(i))}</td><td>${E(i.cat)}</td><td>${E(i.note || '')}</td><td class="num">${i.type === 'in' ? '+' : '−'}${fmt(i.amt)}</td></tr>`).join('') : '<tr><td colspan="6">No transactions.</td></tr>'}
           </tbody>
         </table>
         <h2>Lending &amp; Borrowing</h2>
@@ -1620,6 +1627,7 @@
         <div class="seg w" id="ty"><button data-v="out">Expenditure</button><button data-v="in">Income</button><button data-v="lent">Lent</button><button data-v="borrowed">Borrowed</button></div>
         ${loan ? '<label>Party name<input id="pe"></label>' : `<label>Category<select id="ca">${(kind === 'in' ? CI : CO).map(c => `<option>${c}</option>`).join('')}</select></label>`}
         <label>Amount (₹)<input id="am" type="number" inputmode="decimal" min="0"></label>
+        ${loan ? '' : `<label>Account / Mode<select id="ac">${ACC.map(a => `<option${a === (keep.acc || 'UPI') ? ' selected' : ''}>${a}</option>`).join('')}</select></label>`}
         <label>Date of entry<input id="dt" type="date" max="${today()}" value="${keep.date || ''}"></label>
         ${loan ? '<label>Due date (optional)<input id="du" type="date"></label><label>Already repaid so far (₹, optional)<input id="rp" type="number" inputmode="decimal" min="0"></label>' : ''}
         <label>Remarks (optional)<input id="no"></label><p class="err" id="er"></p><p class="mut" id="ok" style="margin:0 0 6px"></p>
@@ -1640,7 +1648,7 @@
           o = { k: 'loan', dir: kind, person: pe, amt: am, date: dt, due: $('#du').value, note: nt, pays: rp > 0 ? [{ amt: rp, date: dt }] : [] };
         } else {
           if (!(am > 0) || !dt || dt > today()) { er.textContent = 'Please enter a valid amount and a past date.'; return; }
-          o = { k: 'tx', type: kind, amt: am, cat: $('#ca').value, date: dt, note: nt };
+          o = { k: 'tx', type: kind, amt: am, cat: $('#ca').value, acc: $('#ac').value, date: dt, note: nt };
         }
         try { await col.add({ ...o, ts: Date.now() }); pn++; prevForm(kind, { date: dt }); }
         catch (x) { er.textContent = 'Could not save. Please try again.'; }
@@ -1654,12 +1662,13 @@
         <div class="seg" id="ty"><button data-v="out">Expenditure</button><button data-v="in">Income</button></div>
         <label>Amount (₹)<input id="am" type="number" inputmode="decimal" min="0" value="${it.amt || ''}"></label>
         <label>Category<select id="ca"></select></label>
+        <label>Account / Mode<select id="ac">${ACC.map(a => `<option${a === (it.acc || 'UPI') ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Date<input id="dt" type="date" value="${E(it.date)}"></label>
         <label>Remarks (optional)<input id="no" value="${E(it.note || '')}"></label><p class="err" id="er"></p>
         <button class="pri" id="sv">Save Entry</button>${it.id ? '<button class="dng" id="dl">Delete Entry</button>' : ''}`);
       const cats = () => { $('#ca').innerHTML = (ty === 'in' ? CI : CO).map(c => `<option${c === it.cat ? ' selected' : ''}>${c}</option>`).join(''); };
       cats(); segSet(ty, v => { ty = v; cats(); });
-      $('#sv').onclick = () => save({ k: 'tx', type: ty, amt: +$('#am').value, cat: $('#ca').value, date: $('#dt').value, note: $('#no').value.trim() }, it.id, v => v.amt > 0 && v.date);
+      $('#sv').onclick = () => save({ k: 'tx', type: ty, amt: +$('#am').value, cat: $('#ca').value, acc: $('#ac').value, date: $('#dt').value, note: $('#no').value.trim() }, it.id, v => v.amt > 0 && v.date);
       if (it.id) twice($('#dl'), () => del(it.id));
     }
 
@@ -1800,7 +1809,7 @@
       const d = occ(r, r.n || 0);
       if (d > today()) { busy = 0; return; }
       try {
-        if (rec) await col.add({ k: 'tx', type: r.type, amt: r.amt, cat: r.cat, date: d, note: r.note || 'Recurring', ts: Date.now(), rid: id });
+        if (rec) await col.add({ k: 'tx', type: r.type, amt: r.amt, cat: r.cat, acc: accOf(r), date: d, note: r.note || 'Recurring', ts: Date.now(), rid: id });
         await col.doc(id).update({ n: (r.n || 0) + 1 });
       } catch (e) {}
       busy = 0;
@@ -1841,6 +1850,7 @@
         <div class="seg" id="ty"><button data-v="out">Expenditure</button><button data-v="in">Income</button></div>
         <label>Amount (₹)<input id="am" type="number" inputmode="decimal" min="0" value="${it.amt || ''}"></label>
         <label>Category<select id="ca"></select></label>
+        <label>Account / Mode<select id="ac">${ACC.map(a => `<option${a === (it.acc || 'UPI') ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Repeats<select id="fq">${Object.entries(FQ).map(([v, t]) => `<option value="${v}"${v === it.freq ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>First due date<input id="st" type="date" value="${E(it.start)}"></label>
         <label>Remarks (optional)<input id="no" value="${E(it.note || '')}"></label>
@@ -1849,7 +1859,7 @@
       const cats = () => { $('#ca').innerHTML = (ty === 'in' ? CI : CO).map(c => `<option${c === it.cat ? ' selected' : ''}>${c}</option>`).join(''); };
       cats(); segSet(ty, v => { ty = v; cats(); });
       $('#sv').onclick = () => {
-        const o = { k: 'rec', type: ty, amt: +$('#am').value, cat: $('#ca').value, freq: $('#fq').value, start: $('#st').value, note: $('#no').value.trim() };
+        const o = { k: 'rec', type: ty, amt: +$('#am').value, cat: $('#ca').value, acc: $('#ac').value, freq: $('#fq').value, start: $('#st').value, note: $('#no').value.trim() };
         if (!it.id) { o.n = 0; o.on = true; }
         else if (it.freq !== o.freq || it.start !== o.start) o.n = 0;
         save(o, it.id, v => v.amt > 0 && okDate(v.start));
@@ -1881,14 +1891,14 @@
         if (/^[=+\-@]/.test(v)) v = "'" + v;
         return '"' + v.replace(/"/g, '""') + '"';
       };
-      const R = [['Type', 'Kind', 'Amount', 'Category or party', 'Date', 'Due', 'Paid so far', 'Remarks']];
+      const R = [['Type', 'Kind', 'Amount', 'Category or party', 'Date', 'Due', 'Paid so far', 'Remarks', 'Account']];
       items
         .filter(i => (i.k === 'tx' || i.k === 'loan') && (!only || (i.date || '').startsWith(m)))
         .sort(cmp)
         .forEach(i => R.push(
           i.k === 'tx'
-            ? ['Transaction', i.type === 'in' ? 'Income' : 'Expenditure', i.amt, i.cat, i.date, '', '', i.note]
-            : ['Loan', i.dir === 'lent' ? 'Lent' : 'Borrowed', i.amt, i.person, i.date, i.due || '', i.amt - rem(i), i.note]
+            ? ['Transaction', i.type === 'in' ? 'Income' : 'Expenditure', i.amt, i.cat, i.date, '', '', i.note, accOf(i)]
+            : ['Loan', i.dir === 'lent' ? 'Lent' : 'Borrowed', i.amt, i.person, i.date, i.due || '', i.amt - rem(i), i.note, '']
         ));
       try {
         triggerDownload('my-money-' + (only ? m : today()) + '.csv', '\uFEFF' + R.map(r => r.map(qv).join(',')).join('\n'), 'text/csv;charset=utf-8;');
@@ -1971,7 +1981,8 @@
       const dt = okDate(r.date), date = dt ? r.date : today(), note = String(r.note || '').slice(0, 120), t = String(r.type || '').toLowerCase();
       if (t === 'in' || t === 'out') {
         const c = (t === 'in' ? CI : CO).find(x => x.toLowerCase() === String(r.category || '').toLowerCase()) || 'Other';
-        return { o: { k: 'tx', type: t, amt, cat: c, date, note }, nd: !dt };
+        const acc = ACC.find(x => x.toLowerCase() === String(r.account || '').toLowerCase()) || 'Other';
+        return { o: { k: 'tx', type: t, amt, cat: c, acc, date, note }, nd: !dt };
       }
       if (t === 'lent' || t === 'borrowed') {
         const p = String(r.party || '').trim().slice(0, 60);
@@ -2002,10 +2013,10 @@
     const un = v => String(v || '').replace(/^'(?=[=+\-@])/, '');
     function fromCsv(t) {
       return parseCsv(t.replace(/^\uFEFF/, '')).slice(1).filter(r => r.length >= 5).map(r => {
-        const [ty, kd, am, cp, dt, du, pd, nt] = r.map(un);
+        const [ty, kd, am, cp, dt, du, pd, nt, ac] = r.map(un);
         return ty === 'Loan'
           ? { type: kd === 'Lent' ? 'lent' : 'borrowed', amount: am, party: cp, date: dt, due: du, paid: pd, note: nt }
-          : { type: kd === 'Income' ? 'in' : 'out', amount: am, category: cp, date: dt, note: nt };
+          : { type: kd === 'Income' ? 'in' : 'out', amount: am, category: cp, date: dt, note: nt, account: ac };
       });
     }
 
@@ -2033,7 +2044,7 @@
         <p class="mut">${list.length} found. Untick any you do not want. Entries that are already saved are unticked.</p>` +
         list.map((x, i) => {
           const o = x.o;
-          return `<label class="rv"><input type="checkbox" data-i="${i}"${x.dup ? '' : ' checked'}><div><b>${lb(o)} · ${fmt(o.amt)}</b><small>${E(o.k === 'tx' ? o.cat : o.person)} · ${fd(o.date)}${x.nd ? ' (date not found, today used)' : ''}${x.dup ? ' · already saved' : ''}</small></div></label>`;
+          return `<label class="rv"><input type="checkbox" data-i="${i}"${x.dup ? '' : ' checked'}><div><b>${lb(o)} · ${fmt(o.amt)}</b><small>${E(o.k === 'tx' ? o.cat + ' · ' + accOf(o) : o.person)} · ${fd(o.date)}${x.nd ? ' (date not found, today used)' : ''}${x.dup ? ' · already saved' : ''}</small></div></label>`;
         }).join('') +
         '<p class="err" id="er"></p><button class="pri" id="go">Import Selected</button>');
       $('#go').onclick = async () => {
@@ -2084,6 +2095,7 @@
         pm: () => shift(-1),
         nm: () => shift(1),
         f: () => { anim = 1; flt = d.v; render(); },
+        ac: () => { anim = 1; accFlt = d.v; render(); },
         l: () => { anim = 1; ld = d.v; render(); },
         s: () => { anim = 1; ls = d.v; render(); },
         p: () => { anim = 1; per = d.v; render(); },
