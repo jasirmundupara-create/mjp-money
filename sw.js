@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mjp-money-v2';
+const CACHE_NAME = 'mjp-money-v3';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
